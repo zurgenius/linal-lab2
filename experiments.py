@@ -5,13 +5,11 @@ import numpy as np
 from sklearn.datasets import make_classification
 from sklearn.model_selection import train_test_split
 
-from core import (
-    Perceptron,
+from core import Perceptron
+from generation import generate_circle_data, generate_linear_data, generate_xor_data
+from metrics import (
     accuracy_score,
     f1_score,
-    generate_circle_data,
-    generate_linear_data,
-    generate_xor_data,
     precision_score,
     recall_score,
     roc_auc_score,

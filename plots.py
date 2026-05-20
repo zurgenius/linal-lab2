@@ -3,7 +3,7 @@ from pathlib import Path
 import matplotlib
 import numpy as np
 
-from core import roc_auc_score, roc_curve_points
+from metrics import roc_auc_score, roc_curve_points
 
 matplotlib.use("Agg")
 
@@ -99,13 +99,27 @@ def plot_decision_boundary(model, X, y, filename, wrong_only=False):
     x_min, x_max = X[:, 0].min() - 0.5, X[:, 0].max() + 0.5
     y_min, y_max = X[:, 1].min() - 0.5, X[:, 1].max() + 0.5
 
-    if abs(model.w[1]) < 1e-12:
-        x_line = -model.b / model.w[0]
-        plt.axvline(x_line, color="black", label="boundary")
+    xs = np.linspace(x_min, x_max, 200)
+    ys = np.linspace(y_min, y_max, 200)
+    xx, yy = np.meshgrid(xs, ys)
+    grid = np.c_[xx.ravel(), yy.ravel()]
+    scores = model.decision_function(grid).reshape(xx.shape)
+
+    if scores.min() <= 0 <= scores.max():
+        plt.contour(xx, yy, scores, levels=[0], colors="black")
+        plt.plot([], [], color="black", label="boundary")
     else:
-        xs = np.linspace(x_min, x_max, 200)
-        ys = -(model.w[0] * xs + model.b) / model.w[1]
-        plt.plot(xs, ys, color="black", label="boundary")
+        # если настоящая прямая не попала в кадр, показываем ее направление
+        # параллельной линией через центр графика
+        center_x = (x_min + x_max) / 2
+        center_y = (y_min + y_max) / 2
+        proxy_b = -(model.w[0] * center_x + model.w[1] * center_y)
+
+        if abs(model.w[1]) < 1e-12:
+            plt.axvline(center_x, color="black", linestyle="--", label="boundary outside plot")
+        else:
+            ys = -(model.w[0] * xs + proxy_b) / model.w[1]
+            plt.plot(xs, ys, color="black", linestyle="--", label="boundary outside plot")
 
     plt.xlim(x_min, x_max)
     plt.ylim(y_min, y_max)
