@@ -1,49 +1,73 @@
-from matplotlib import pyplot as plt
-from sklearn.datasets import make_classification
-from sklearn.model_selection import train_test_split
-from core import Perceptron
-
-# Генерация данных
-
-X, y = make_classification(
-    n_samples=500, # всего будет 500 объектов
-    n_features=2, # у каждой точки 2 признака
-    n_informative=2, # оба признака полезные
-    n_redundant=0, # нет лишних признаков
-    random_state=42, # фиксируем случайность
-    n_clusters_per_class=1 # у каждого класса по одному облаку точек
+from experiments import (
+    PARAMETER_EXPERIMENTS,
+    collect_metrics,
+    make_artifacts_dirs,
+    make_base_dataset,
+    prepare_base_data,
+    run_cross_validation,
+    run_dataset_experiments,
+    run_parameter_experiment,
+    save_table,
+    train_model,
 )
-
-# Разделяем на тренировочную и тестовые выборки
-
-X_train, X_test, y_train, y_test = train_test_split(
-    X,
-    y,
-    test_size=0.3,
-    stratify=y,
-    random_state=42
-)
-
-# Стандартизуем данные
-
-mean = X_train.mean(axis=0)
-std = X_train.std(axis=0)
-
-X_train = (X_train - mean) / std
-X_test = (X_test - mean) / std
+from plots import plot_base_loss, plot_decision_boundary, plot_losses, plot_roc
 
 
-model = Perceptron(n_features=2)  # моделька которую будем обучать
+def main():
+    """
+    запускаем все эксперименты из задания
 
-# все обучение в этой функции
-model.fit(X_train, y_train, X_test, y_test, epochs=100, lr=0.1, batchsize=32)
+    :return:
+    """
+    make_artifacts_dirs()
 
-# визуализация
-plt.plot(model.train_losses, label="train")
-plt.plot(model.val_losses, label="val")
+    X_train, X_test, y_train, y_test = prepare_base_data()
 
-plt.xlabel("Epoch")
-plt.ylabel("Loss")
+    base_model = train_model(
+        X_train,
+        y_train,
+        X_test,
+        y_test,
+        verbose=True,
+    )
+    base_metrics = collect_metrics(base_model, X_train, y_train, X_test, y_test)
 
-plt.legend()
-plt.show()
+    plot_base_loss(base_model)
+    plot_decision_boundary(base_model, X_test, y_test, "base_boundary.png")
+    plot_decision_boundary(
+        base_model, X_test, y_test, "classification_errors.png", wrong_only=True
+    )
+    plot_roc(base_model, X_test, y_test)
+    save_table("base_metrics.csv", [base_metrics])
+
+    for parameter, values, table_name, title, plot_name, label_prefix in PARAMETER_EXPERIMENTS:
+        models, rows = run_parameter_experiment(
+            X_train, y_train, X_test, y_test, parameter, values
+        )
+        save_table(table_name, rows)
+
+        labels = [
+            f"{label_prefix}={value}" if label_prefix else str(value)
+            for value in values
+        ]
+        plot_losses(models, labels, title, plot_name)
+
+    dataset_rows = run_dataset_experiments()
+    save_table("datasets.csv", dataset_rows)
+
+    # для cross-validation берем исходные не стандартизованные данные
+    X, y = make_base_dataset()
+    cv_rows, best_cv = run_cross_validation(
+        X, y, lr_values=[0.001, 0.01, 0.1, 0.5], batch_sizes=[16, 32, 64]
+    )
+    save_table("cross_validation.csv", cv_rows)
+
+    print(
+        "Готово. "
+        f"Лучшие параметры CV: lr={best_cv['lr']}, "
+        f"batch_size={best_cv['batch_size']}"
+    )
+
+
+if __name__ == "__main__":
+    main()
